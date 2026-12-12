@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library Manager</title>
+<style>
+  body{margin:0 auto;max-width:640px;padding:24px 16px;font-family:Georgia,serif;background:#f3f1f7;color:#2b2147}
+  form{display:flex;flex-wrap:wrap;gap:8px}
+  input,button{font:inherit;padding:10px;border:1px solid #a79cc4;border-radius:4px}
+  button{background:#2b2147;color:#fff;cursor:pointer}
+  ul{list-style:none;padding:0}
+  li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #a79cc4}
+</style>
+</head>
+<body>
+<h1>Library Manager</h1>
+<form id="form">
+  <input name="title" placeholder="Book title" aria-label="Book title" required>
+  <input name="author" placeholder="Author" aria-label="Author" required>
+  <button>Add book</button>
+</form>
+<ul id="list"></ul>
+<script>
+const form = document.getElementById('form'), list = document.getElementById('list');
+
+async function load() {
+  const books = await (await fetch('/api/books')).json();
+  list.replaceChildren(...books.map(b => {
+    const li = document.createElement('li'), text = document.createElement('span'), btn = document.createElement('button');
+    text.textContent = `${b.title} by ${b.author}` + (b.issuedTo ? ` (issued to ${b.issuedTo})` : '');
+    btn.textContent = b.issuedTo ? 'Return' : 'Issue';
+    btn.onclick = async () => {
+      let url = `/api/books/${b.id}/return`;
+      if (!b.issuedTo) {
+        const name = prompt('Student name');
+        if (!name) return;
+        url = `/api/books/${b.id}/issue?student=${encodeURIComponent(name)}`;
+      }
+      await fetch(url, {method: 'POST'});
+      load();
+    };
+    li.append(text, btn);
+    return li;
+  }));
+}
+
+form.onsubmit = async e => {
+  e.preventDefault();
+  await fetch('/api/books', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(Object.fromEntries(new FormData(form)))});
+  form.reset();
+  load();
+};
+load();
+</script>
+</body>
+</html>
